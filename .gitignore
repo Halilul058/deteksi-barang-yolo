@@ -1,0 +1,12 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Dataset mentah
+dataset-mentah/*.zip
+
+# Cache dan hasil sementara
+.vscode/
+*.cache
