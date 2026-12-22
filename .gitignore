@@ -1,12 +1,20 @@
-# Python environment
-.venv/
-venv/
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
 
-# Dataset mentah
-dataset-mentah/*.zip
+# Dataset
+dataset_baru/
 
-# Cache dan hasil sementara
-.vscode/
+# Hasil training
+runs/
 *.cache
+
+# VS Code
+.vscode/
+
+# Sistem operasi
+.DS_Store
+Thumbs.db

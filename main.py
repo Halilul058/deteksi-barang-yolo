@@ -1,37 +1,49 @@
 
 from ultralytics import YOLO
 import cv2
-import requests
-import numpy as np
 import time
+from pathlib import Path
 
 # ==============================
 # KONFIGURASI
 # ==============================
 
-MODEL_PATH = "yolov8n.pt"
+BASE_DIR = Path(__file__).resolve().parent
 
-# Ganti sesuai IP HP kamu
-CAMERA_URL = "http://10.130.148.178:8080/shot.jpg"
+MODEL_PATH = BASE_DIR / "best.pt"
 
-CONFIDENCE = 0.5
-IMAGE_SIZE = 320
+CAMERA_INDEX = 0
+
+CONFIDENCE = 0.15
+IMAGE_SIZE = 416
 
 # ==============================
 # LOAD MODEL
 # ==============================
 
 print("Memuat YOLOv8...")
-model = YOLO(MODEL_PATH)
+
+if not MODEL_PATH.exists():
+    print("Error: File best.pt tidak ditemukan!")
+    print("Pastikan best.pt berada di folder yang sama dengan main.py.")
+    exit()
+
+model = YOLO(str(MODEL_PATH))
+
 print("Model siap!")
+print("Daftar kelas:", model.names)
 
 # ==============================
-# KONEKSI IP WEBCAM
+# KONEKSI WEBCAM
 # ==============================
 
-session = requests.Session()
+print("Membuka webcam laptop...")
 
-print("Menghubungkan IP Webcam...")
+cap = cv2.VideoCapture(CAMERA_INDEX)
+
+if not cap.isOpened():
+    print("Error: Webcam tidak ditemukan atau sedang digunakan aplikasi lain.")
+    exit()
 
 # ==============================
 # REAL-TIME DETECTION
@@ -40,64 +52,56 @@ print("Menghubungkan IP Webcam...")
 print("Deteksi dimulai. Tekan Q untuk keluar.")
 
 while True:
-    try:
-        start = time.time()
 
-        response = session.get(
-            CAMERA_URL,
-            timeout=3
-        )
+    start = time.time()
 
-        response.raise_for_status()
+    ret, frame = cap.read()
 
-        image_array = np.frombuffer(
-            response.content,
-            dtype=np.uint8
-        )
+    if not ret:
+        print("Gagal membaca frame dari webcam.")
+        break
 
-        frame = cv2.imdecode(
-            image_array,
-            cv2.IMREAD_COLOR
-        )
+    # Deteksi YOLOv8
+    results = model.predict(
+        source=frame,
+        imgsz=IMAGE_SIZE,
+        conf=CONFIDENCE,
+        verbose=False,
+        device="cpu"
+    )
 
-        if frame is None:
-            continue
+    # Menampilkan bounding box dan label
+    annotated_frame = results[0].plot()
 
-        # Deteksi YOLOv8
-        results = model.predict(
-            frame,
-            imgsz=IMAGE_SIZE,
-            conf=CONFIDENCE,
-            verbose=False,
-            device="cpu"
-        )
+    # Menghitung FPS
+    elapsed = time.time() - start
+    fps = 1 / max(elapsed, 0.001)
 
-        annotated_frame = results[0].plot()
+    cv2.putText(
+        annotated_frame,
+        f"FPS: {fps:.1f}",
+        (20, 40),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1,
+        (0, 255, 0),
+        2
+    )
 
-        elapsed = time.time() - start
-        fps = 1 / max(elapsed, 0.001)
+    # Menampilkan webcam
+    cv2.imshow(
+        "YOLOv8 - Deteksi 10 Kelas Barang",
+        annotated_frame
+    )
 
-        cv2.putText(
-            annotated_frame,
-            f"FPS: {fps:.1f}",
-            (20, 40),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            1,
-            (0, 255, 0),
-            2
-        )
+    # Tekan Q untuk keluar
+    if cv2.waitKey(1) & 0xFF == ord("q"):
+        break
 
-        cv2.imshow(
-            "YOLOv8 IP Webcam",
-            annotated_frame
-        )
+# ==============================
+# MENUTUP WEBCAM
+# ==============================
 
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-
-    except requests.RequestException as e:
-        print("Koneksi kamera bermasalah:", e)
-        time.sleep(0.5)
-
-session.close()
+cap.release()
 cv2.destroyAllWindows()
+
+print("Program deteksi selesai.")
